@@ -71,17 +71,18 @@ function createTargetServer({ mode = "vulnerable", webrootDir }) {
   }
 
   const server = http.createServer(async (req, res) => {
-    applyHeaders(res);
-    const ip = "198.51.100.42";
-    const ua = req.headers["user-agent"] || "Mozilla/5.0";
-    const u = new URL(req.url, "http://127.0.0.1");
+    try {
+      applyHeaders(res);
+      const ip = "198.51.100.42";
+      const ua = req.headers["user-agent"] || "Mozilla/5.0";
+      const u = new URL(req.url, "http://127.0.0.1");
 
-    const send = (status, body, contentType = "text/plain; charset=utf-8") => {
-      const buf = Buffer.from(String(body), "utf8");
-      res.writeHead(status, { "Content-Type": contentType, "Content-Length": buf.length });
-      res.end(buf);
-      logAccess(ip, req.method, req.url, status, buf.length, ua);
-    };
+      const send = (status, body, contentType = "text/plain; charset=utf-8") => {
+        const buf = Buffer.from(String(body), "utf8");
+        res.writeHead(status, { "Content-Type": contentType, "Content-Length": buf.length });
+        res.end(buf);
+        logAccess(ip, req.method, req.url, status, buf.length, ua);
+      };
 
     // 1. Root page
     if (req.method === "GET" && u.pathname === "/") {
@@ -170,6 +171,12 @@ function createTargetServer({ mode = "vulnerable", webrootDir }) {
     }
 
     return send(404, "Not Found");
+    } catch (err) {
+      if (!res.headersSent) {
+        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "Malformed request", detail: err.message }));
+      }
+    }
   });
 
   return {

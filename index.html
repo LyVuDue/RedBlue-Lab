@@ -129,10 +129,12 @@
     $("btn-run").onclick = runSim;
     $("btn-json").onclick = () => {
       if (!lastData) return;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(lastData, null, 2)], { type: "application/json" }));
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(lastData, null, 2)], { type: "application/json" }));
+      a.href = url;
       a.download = "RedBlue-Lab-Comparison.json";
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
   </script>
 </body>
