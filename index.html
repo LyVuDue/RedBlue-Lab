@@ -95,6 +95,7 @@
       try {
         const res = await fetch("/api/run", { method: "POST" });
         const d = await res.json();
+        if (!res.ok) { alert(d.error || "Lỗi chạy mô phỏng."); return; }
         lastData = d;
         $("k-before").textContent = `${d.before.summary.exploitedCount}/${d.before.summary.totalAttacks} bị khai thác`;
         $("k-after").textContent = `${d.after.summary.blockedCount}/${d.after.summary.totalAttacks} bị chặn (${d.after.summary.defenseEffectiveness}%)`;
