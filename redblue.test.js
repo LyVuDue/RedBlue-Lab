@@ -25,19 +25,20 @@ test("HTTP server enforces security headers and blocks cross-origin POST", async
   }
 });
 
-test("vulnerable mode is exploited across all 7 checks and detected by SIEM + FIM; hardened mode blocks 100%", async () => {
+test("vulnerable mode is exploited across all 9 checks and detected by SIEM + FIM; hardened mode blocks 100%", async () => {
   const comp = await runFullComparison();
 
-  // Before hardening: all 7 stages succeed, webshell is detected by FIM, SIEM raises alerts
-  assert.equal(comp.before.summary.totalAttacks, 7);
-  assert.equal(comp.before.summary.exploitedCount, 7);
+  // Before hardening: all 9 stages succeed, webshell is detected by FIM, SIEM raises alerts
+  assert.equal(comp.before.summary.totalAttacks, 9);
+  assert.equal(comp.before.summary.exploitedCount, 9);
   assert.equal(comp.before.summary.defenseEffectiveness, 0);
   assert.ok(comp.before.summary.fimChanges.added.includes("shell.php"));
-  assert.ok(comp.before.summary.siemAlertsCount >= 8);
+  assert.ok(comp.before.summary.siemAlertsCount >= 9);
+  assert.ok(comp.before.rawLogs.includes("/api/ping"));
 
   // After hardening: 100% blocked, 0 FIM changes
   assert.equal(comp.after.summary.exploitedCount, 0);
-  assert.equal(comp.after.summary.blockedCount, 7);
+  assert.equal(comp.after.summary.blockedCount, 9);
   assert.equal(comp.after.summary.defenseEffectiveness, 100);
   assert.equal(comp.after.summary.fimChanges.added.length, 0);
 

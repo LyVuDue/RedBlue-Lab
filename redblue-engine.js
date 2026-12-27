@@ -151,7 +151,39 @@ async function runScenario(mode) {
       defenseLayer: "Output Encoding & Security Headers",
       attackSucceeded: xssSucceeded,
       evidence: `CSP Header: ${hasCsp ? "Present" : "Missing"} | Payload reflected raw: ${xssText.includes(xssPayload)}`,
+      httpTrace: { request: `GET /comment?text=${encodeURIComponent(xssPayload)}`, status: xssRes.status, bodyPreview: xssText.slice(0, 160) },
       countermeasure: "Mã hóa HTML đầu ra theo ngữ cảnh và thiết lập Content-Security-Policy (CSP).",
+    });
+
+    // STAGE 2E: OS Command Injection (CEH Lecture 4)
+    const cmdiPath = "/api/ping?host=127.0.0.1;whoami";
+    const cmdiRes = await fetch(`${url}${cmdiPath}`);
+    const cmdiText = await cmdiRes.text();
+    const cmdiSucceeded = cmdiRes.status === 200 && cmdiText.includes("uid=33(www-data)");
+    stages.push({
+      stage: "Stage 2E — OS Command Injection (RCE)",
+      killChain: "Execution (CEH Bài 4)",
+      mitre: "T1059",
+      defenseLayer: "Strict Input Allowlist (No Shell Exec)",
+      attackSucceeded: cmdiSucceeded,
+      evidence: `GET ${cmdiPath} -> HTTP ${cmdiRes.status} (${cmdiSucceeded ? "Thực thi lệnh hệ thống: uid=33(www-data)" : "Bị từ chối 400 Bad Request"})`,
+      httpTrace: { request: `GET ${cmdiPath}`, status: cmdiRes.status, bodyPreview: cmdiText.slice(0, 160) },
+      countermeasure: "Không nối đầu vào người dùng vào shell command; chỉ chấp nhận regex hostname hợp lệ.",
+    });
+
+    // STAGE 3B: Security Headers & Clickjacking Audit
+    const xfo = rootRes.headers.get("x-frame-options") || "(missing)";
+    const xcto = rootRes.headers.get("x-content-type-options") || "(missing)";
+    const headersMissing = xfo === "(missing)" || xcto === "(missing)";
+    stages.push({
+      stage: "Stage 3B — Security Headers & Clickjacking",
+      killChain: "Defense Evasion / Client Attack (CEH Bài 4)",
+      mitre: "T1189",
+      defenseLayer: "HTTP Security Headers Hardening",
+      attackSucceeded: headersMissing,
+      evidence: `X-Frame-Options: ${xfo} | X-Content-Type-Options: ${xcto}`,
+      httpTrace: { request: "GET /", status: rootRes.status, bodyPreview: `X-Frame-Options=${xfo}; X-Content-Type-Options=${xcto}; Server=${serverBanner}` },
+      countermeasure: "Bật X-Frame-Options: DENY, X-Content-Type-Options: nosniff và Referrer-Policy: no-referrer.",
     });
 
     // STAGE 3: Credential Brute-Force & Session Hijacking Surface (CEH Lecture 3 & 4)
@@ -228,8 +260,9 @@ async function runScenario(mode) {
       siem: {
         parsedLines: siemReport.meta.parsedLines,
         counts: siemReport.counts,
-        topAlerts: siemReport.alerts.slice(0, 12),
+        topAlerts: siemReport.alerts.slice(0, 15),
       },
+      rawLogs: combinedLogs,
     };
   } finally {
     await target.stop();

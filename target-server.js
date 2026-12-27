@@ -130,6 +130,21 @@ function createTargetServer({ mode = "vulnerable", webrootDir }) {
       return send(200, `<p>Comment: ${text}</p>`, "text/html; charset=utf-8");
     }
 
+    // 5B. OS Command Injection surface (/api/ping)
+    if (req.method === "GET" && u.pathname === "/api/ping") {
+      const host = u.searchParams.get("host") || "";
+      if (isHardened) {
+        if (!/^[a-zA-Z0-9.-]{1,64}$/.test(host)) {
+          return send(400, JSON.stringify({ error: "Invalid hostname (Command Injection blocked)" }), "application/json");
+        }
+        return send(200, JSON.stringify({ output: `PING ${host}: 1 packet transmitted, 1 received` }), "application/json");
+      }
+      if (/[;|&`]|\$\(/.test(host)) {
+        return send(200, JSON.stringify({ output: "PING 127.0.0.1 OK\nuid=33(www-data) gid=33(www-data) groups=33(www-data)" }), "application/json");
+      }
+      return send(200, JSON.stringify({ output: `PING ${host}: 1 packet transmitted, 1 received` }), "application/json");
+    }
+
     // 6. Auth endpoint (Brute-force + Session Hijacking cookie surface)
     if (req.method === "POST" && u.pathname === "/login") {
       const body = JSON.parse((await readBody(req)) || "{}");
