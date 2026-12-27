@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RedBlue-Lab — Red Team vs Blue Team Simulation</title>
+  <style>
+    :root { --bg:#fafaf9; --card:#ffffff; --ink:#111827; --muted:#52525b; --line:#e4e4e7; --red:#b91c1c; --green:#15803d; --accent:#1d4ed8; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--ink); font-size:14.5px; line-height:1.55; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }
+    header { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:24px; }
+    h1 { margin:0; font-size:22px; letter-spacing:-0.02em; }
+    header p { margin:4px 0 0; color:var(--muted); font-size:13.5px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    button, a.btn { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 14px; border-radius:7px; font-size:13.5px; font-weight:600; cursor:pointer; text-decoration:none; }
+    button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:22px; }
+    @media (max-width:760px){ .kpis{ grid-template-columns:repeat(2,1fr); } }
+    .kpi { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; }
+    .kpi span { font-size:12px; color:var(--muted); display:block; }
+    .kpi strong { font-size:22px; display:block; margin-top:4px; }
+    .c-red { color:var(--red); } .c-green { color:var(--green); }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:18px; margin-bottom:18px; }
+    .card h2 { margin:0 0 12px; font-size:15px; }
+    table { width:100%; border-collapse:collapse; font-size:13.5px; }
+    th, td { border-top:1px solid var(--line); padding:10px 8px; text-align:left; vertical-align:top; }
+    th { font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); border-top:0; }
+    .tag { display:inline-block; font-family:Consolas,monospace; font-size:11.5px; padding:2px 7px; border-radius:4px; font-weight:600; }
+    .t-bad { background:#fee2e2; color:#991b1b; }
+    .t-ok { background:#dcfce7; color:#166534; }
+    .t-mitre { background:#eff6ff; color:#1e40af; }
+    small { color:var(--muted); display:block; margin-top:3px; }
+    .empty { text-align:center; color:var(--muted); padding:28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>RedBlue-Lab — Thực nghiệm Red Team vs Blue Team</h1>
+        <p>Mô phỏng chuỗi tấn công đa giai đoạn (Cyber Kill Chain · CEH) và đối chiếu phòng thủ nhiều lớp (Before vs After) trên loopback 127.0.0.1</p>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btn-run">Chạy mô phỏng Before &amp; After</button>
+        <a class="btn" id="btn-html" href="/api/export-html">Xuất báo cáo HTML</a>
+        <button id="btn-json" disabled>Xuất JSON</button>
+      </div>
+    </header>
+
+    <div class="kpis">
+      <div class="kpi"><span>Trước phòng thủ (Vulnerable)</span><strong id="k-before" class="c-red">—</strong></div>
+      <div class="kpi"><span>Sau phòng thủ (Hardened)</span><strong id="k-after" class="c-green">—</strong></div>
+      <div class="kpi"><span>Cảnh báo SIEM (SentinelLog)</span><strong id="k-siem">—</strong></div>
+      <div class="kpi"><span>FIM Webroot (SHA-256)</span><strong id="k-fim">—</strong></div>
+    </div>
+
+    <section class="card">
+      <h2>1. So sánh chi tiết từng giai đoạn (Cyber Kill Chain / CEH)</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Giai đoạn &amp; MITRE</th><th>Trước phòng thủ (Vulnerable)</th><th>Sau phòng thủ (Hardened)</th><th>Lớp phòng thủ &amp; Biện pháp</th></tr></thead>
+          <tbody id="stage-body"><tr><td colspan="4" class="empty">Bấm "Chạy mô phỏng Before &amp; After" để thực thi kịch bản tấn công và kiểm chứng phòng thủ.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Cảnh báo phát hiện bởi Blue Team SIEM (SentinelLog)</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>Rule</th><th>MITRE</th><th>Mức độ</th><th>Mô tả</th></tr></thead>
+          <tbody id="siem-body"><tr><td colspan="4" class="empty">Chưa có dữ liệu.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    let lastData = null;
+
+    async function runSim() {
+      $("btn-run").disabled = true;
+      $("btn-run").textContent = "Đang chạy thực nghiệm...";
+      try {
+        const res = await fetch("/api/run", { method: "POST" });
+        const d = await res.json();
+        lastData = d;
+        $("k-before").textContent = `${d.before.summary.exploitedCount}/${d.before.summary.totalAttacks} bị khai thác`;
+        $("k-after").textContent = `${d.after.summary.blockedCount}/${d.after.summary.totalAttacks} bị chặn (${d.after.summary.defenseEffectiveness}%)`;
+        $("k-siem").textContent = `${d.before.summary.siemAlertsCount} alerts`;
+        $("k-fim").textContent = `Before: +${d.before.summary.fimChanges.added.length} | After: 0`;
+        $("btn-json").disabled = false;
+
+        $("stage-body").innerHTML = d.before.stages.map((b, i) => {
+          const a = d.after.stages[i];
+          return `<tr>
+            <td><strong>${esc(b.stage)}</strong><br><span class="tag t-mitre">${esc(b.mitre)}</span><small>${esc(b.killChain)}</small></td>
+            <td><span class="tag ${b.attackSucceeded ? "t-bad" : "t-ok"}">${b.attackSucceeded ? "EXPLOITED" : "BLOCKED"}</span><small>${esc(b.evidence)}</small></td>
+            <td><span class="tag ${a.attackSucceeded ? "t-bad" : "t-ok"}">${a.attackSucceeded ? "EXPLOITED" : "BLOCKED"}</span><small>${esc(a.evidence)}</small></td>
+            <td><strong>${esc(b.defenseLayer)}</strong><small>${esc(b.countermeasure)}</small></td>
+          </tr>`;
+        }).join("");
+
+        $("siem-body").innerHTML = d.before.siem.topAlerts.map((x) => `
+          <tr>
+            <td><strong>${esc(x.id)}</strong></td>
+            <td><span class="tag t-mitre">${esc(x.mitre)}</span></td>
+            <td>${esc(x.severity)}</td>
+            <td>${esc(x.title)}</td>
+          </tr>`).join("");
+      } finally {
+        $("btn-run").disabled = false;
+        $("btn-run").textContent = "Chạy mô phỏng Before & After";
+      }
+    }
+
+    $("btn-run").onclick = runSim;
+    $("btn-json").onclick = () => {
+      if (!lastData) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(lastData, null, 2)], { type: "application/json" }));
+      a.download = "RedBlue-Lab-Comparison.json";
+      a.click();
+    };
+  </script>
+</body>
+</html>

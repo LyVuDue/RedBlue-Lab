@@ -1,0 +1,15 @@
+{
+  "name": "redblue-lab",
+  "version": "1.0.0",
+  "description": "End-to-End Red Team vs Blue Team Enterprise Simulation (Cyber Kill Chain, CEH & Defense-in-Depth)",
+  "main": "redblue-engine.js",
+  "scripts": {
+    "start": "node server.js",
+    "sim": "node cli.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}
