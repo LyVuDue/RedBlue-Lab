@@ -26,22 +26,27 @@ function loadSentinelAnalyzer() {
     const alerts = [];
     const rules = [
       { id: "WEB-SQLI", mitre: "T1190", sev: "CRITICAL", re: /(union\+select|' or '1'='1|%27%20or)/i },
-      { id: "WEB-LFI", mitre: "T1083", sev: "HIGH", re: /(\.\.\/|\/etc\/passwd)/i },
+      { id: "WEB-CMDI", mitre: "T1059", sev: "CRITICAL", re: /(;|%3b)\s*(whoami|cat|id|bash|sh)\b/i },
+      { id: "SIGMA-CLOUD-SSRF", mitre: "T1552.005", sev: "CRITICAL", re: /(169\.254\.169\.254|metadata\.google\.internal)/i },
+      { id: "WEB-LFI", mitre: "T1083", sev: "HIGH", re: /(\.\.\/|%2e%2e%2f|\/etc\/passwd)/i },
       { id: "WEB-XSS", mitre: "T1189", sev: "HIGH", re: /(<script|%3cscript)/i },
-      { id: "WEB-SENSITIVE", mitre: "T1505.003", sev: "HIGH", re: /(\/\.env|\/\.git|shell\.php|phpmyadmin)/i },
-      { id: "WEB-SCANNER", mitre: "T1595.002", sev: "MEDIUM", re: /(gobuster|sqlmap|nikto)/i },
+      { id: "WEB-SENSITIVE", mitre: "T1505.003", sev: "HIGH", re: /(\/\.env|\/\.git|shell\.php|phpmyadmin|backup\.sql)/i },
+      { id: "WEB-SCANNER", mitre: "T1595.002", sev: "MEDIUM", re: /(gobuster|sqlmap|nikto|nmap)/i },
     ];
     let sshFails = 0;
+    let http404 = 0;
     for (const l of lines) {
       for (const r of rules) {
-        if (r.re.test(l)) alerts.push({ id: r.id, mitre: r.mitre, severity: r.sev, title: r.id });
+        if (r.re.test(l)) alerts.push({ id: r.id, mitre: r.mitre, severity: r.sev, title: r.id, evidence: l.slice(0, 140) });
       }
+      if (/" (?:403|404) /.test(l)) http404++;
       if (/Failed password/i.test(l)) sshFails++;
       if (/Accepted password/i.test(l) && sshFails >= 5) {
-        alerts.push({ id: "SSH-COMPROMISE", mitre: "T1110.001", severity: "CRITICAL", title: "SSH Compromise" });
+        alerts.push({ id: "SSH-COMPROMISE", mitre: "T1110.001", severity: "CRITICAL", title: "SSH Compromise", evidence: l.slice(0, 140) });
       }
     }
-    if (sshFails >= 5) alerts.push({ id: "SSH-BRUTE", mitre: "T1110.001", severity: "HIGH", title: "SSH Brute-Force" });
+    if (sshFails >= 5) alerts.push({ id: "SSH-BRUTE", mitre: "T1110.001", severity: "HIGH", title: "SSH Brute-Force", evidence: `${sshFails} SSH Failed password events` });
+    if (http404 >= 8) alerts.push({ id: "WEB-FUZZ", mitre: "T1595.003", severity: "MEDIUM", title: "Directory Fuzzing Burst", evidence: `${http404} HTTP 403/404 responses` });
     return { meta: { parsedLines: lines.length }, alerts, counts: { CRITICAL: alerts.filter((a) => a.severity === "CRITICAL").length } };
   };
 }
@@ -304,7 +309,7 @@ async function runScenario(mode) {
       siem: {
         parsedLines: siemReport.meta.parsedLines,
         counts: siemReport.counts,
-        topAlerts: siemReport.alerts.slice(0, 15),
+        topAlerts: siemReport.alerts,
       },
       rawLogs: combinedLogs,
     };

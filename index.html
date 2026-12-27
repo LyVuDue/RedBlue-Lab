@@ -90,7 +90,7 @@
       <h2>Cảnh báo phát hiện bởi Blue Team SIEM (SentinelLog)</h2>
       <div style="overflow-x:auto">
         <table>
-          <thead><tr><th>Rule</th><th>MITRE</th><th>Mức độ</th><th>Mô tả</th></tr></thead>
+          <thead><tr><th>Rule</th><th>MITRE</th><th>Mức độ</th><th>Mô tả &amp; Bằng chứng</th></tr></thead>
           <tbody id="siem-body"><tr><td colspan="4" class="empty">Chưa có dữ liệu.</td></tr></tbody>
         </table>
       </div>
@@ -163,8 +163,8 @@
           <tr>
             <td><strong>${esc(x.id)}</strong></td>
             <td><span class="tag t-mitre">${esc(x.mitre)}</span></td>
-            <td>${esc(x.severity)}</td>
-            <td>${esc(x.title)}</td>
+            <td><span class="tag ${x.severity === "CRITICAL" || x.severity === "HIGH" ? "t-bad" : "t-mitre"}">${esc(x.severity)}</span></td>
+            <td><strong>${esc(x.title)}</strong>${x.evidence ? `<small style="font-family:Consolas,monospace">${esc(x.evidence)}</small>` : ""}</td>
           </tr>`).join("");
 
         $("raw-logs").textContent = d.before.rawLogs || "(Không có log)";
