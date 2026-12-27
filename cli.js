@@ -2,18 +2,24 @@
 "use strict";
 
 const fs = require("node:fs");
-const { runFullComparison, renderReportHtml } = require("./redblue-engine");
+const { runFullComparison, renderReportHtml, renderNavigatorLayer } = require("./redblue-engine");
 
 async function main() {
   const args = process.argv.slice(2);
   const asJson = args.includes("--json");
   const htmlIdx = args.indexOf("--html");
   const htmlOut = htmlIdx !== -1 ? args[htmlIdx + 1] : null;
+  const navIdx = args.indexOf("--navigator");
+  const navOut = navIdx !== -1 ? args[navIdx + 1] : null;
 
   const comp = await runFullComparison();
   if (htmlOut) {
     fs.writeFileSync(htmlOut, renderReportHtml(comp), "utf8");
     if (!asJson) console.log(`Exported HTML report: ${htmlOut}`);
+  }
+  if (navOut) {
+    fs.writeFileSync(navOut, JSON.stringify(renderNavigatorLayer(comp), null, 2), "utf8");
+    if (!asJson) console.log(`Exported MITRE Navigator layer: ${navOut}`);
   }
   if (asJson) {
     console.log(JSON.stringify(comp, null, 2));

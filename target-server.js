@@ -226,11 +226,15 @@ function createTargetServer({ mode = "vulnerable", webrootDir }) {
       catch { return send(400, JSON.stringify({ error: "Invalid URL" }), "application/json"); }
 
       if (isHardened) {
-        const host = parsedUrl.hostname.toLowerCase();
+        const host = parsedUrl.hostname.toLowerCase().replace(/^\[|\]$/g, "");
         const isPrivateOrMeta =
           parsedUrl.protocol !== "https:" ||
           host === "localhost" ||
+          host === "0.0.0.0" ||
+          host === "::1" ||
           host === "metadata.google.internal" ||
+          /^(?:0x[0-9a-f]+|\d+)$/i.test(host) ||
+          /^(?:fe80|fc00|fd[0-9a-f]{2}):/i.test(host) ||
           /^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(host);
         if (isPrivateOrMeta) {
           return send(403, JSON.stringify({ error: "SSRF Blocked: private/link-local metadata address denied" }), "application/json");

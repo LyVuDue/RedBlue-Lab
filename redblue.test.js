@@ -3,7 +3,26 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { runFullComparison, renderReportHtml, renderNavigatorLayer } = require("./redblue-engine");
+const { createTargetServer } = require("./target-server");
 const { server } = require("./server");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+test("hardened SSRF filter blocks IPv6 loopback [::1] and decimal IP 2852039166 bypasses", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rb-ssrf-"));
+  const target = createTargetServer({ mode: "hardened", webrootDir: dir });
+  const { url } = await target.start();
+  try {
+    const r1 = await fetch(`${url}/api/webhook-preview?url=${encodeURIComponent("https://[::1]/admin")}`);
+    const r2 = await fetch(`${url}/api/webhook-preview?url=${encodeURIComponent("https://2852039166/latest/meta-data/")}`);
+    assert.equal(r1.status, 403);
+    assert.equal(r2.status, 403);
+  } finally {
+    await target.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("HTTP server enforces security headers and blocks cross-origin POST", async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
