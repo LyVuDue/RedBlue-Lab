@@ -192,7 +192,7 @@ async function runScenario(mode) {
     const finalLogin = await fetch(`${url}/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "deploy", password: "Deploy@2026" }),
+      body: JSON.stringify({ username: "deploy", password: "Deploy@2026" }), // secretshield:ignore
     });
     const loginBody = await finalLogin.text();
     const setCookie = finalLogin.headers.get("set-cookie") || "";

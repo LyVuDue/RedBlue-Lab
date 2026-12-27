@@ -1,0 +1,7 @@
+node_modules/
+*.log
+*.html
+!index.html
+*.sarif
+*.ios
+.DS_Store

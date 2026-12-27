@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const SERVER_JWT_SECRET = "Hardened_DMZ_HS256_Key_2026";
+const SERVER_JWT_SECRET = crypto.randomBytes(32).toString("hex");
 
 /**
  * Local loopback-only (127.0.0.1) DMZ Target Sandbox for Red Team / Blue Team experiments.
