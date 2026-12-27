@@ -93,6 +93,7 @@ async function runScenario(mode) {
       defenseLayer: "Perimeter & Service Banner Hardening",
       attackSucceeded: bannerLeaked,
       evidence: `Server banner: ${serverBanner} | X-Powered-By: ${poweredBy} | Fuzzing probes: ${fuzz404}/${fuzzPaths.length} HTTP 403/404`,
+      httpTrace: { request: "GET / (UA: nmap/7.94) + 9 gobuster probes", status: rootRes.status, bodyPreview: `Server: ${serverBanner}\nX-Powered-By: ${poweredBy}\nFuzzing 403/404: ${fuzz404}/${fuzzPaths.length}` },
       countermeasure: "Tắt server_tokens / X-Powered-By và bật Rate Limiting theo IP nguồn.",
     });
 
@@ -107,6 +108,7 @@ async function runScenario(mode) {
       defenseLayer: "Web Server Hardening",
       attackSucceeded: envLeaked,
       evidence: `GET /.env -> HTTP ${envRes.status} (${envLeaked ? "Lộ DB_PASS & JWT_SECRET" : "Bị chặn 403 Forbidden"})`,
+      httpTrace: { request: "GET /.env", status: envRes.status, bodyPreview: envText.slice(0, 160) },
       countermeasure: "Chặn toàn bộ truy cập dotfile (/.env, /.git) ở tầng Reverse Proxy (Nginx/Apache).",
     });
 
@@ -121,6 +123,7 @@ async function runScenario(mode) {
       defenseLayer: "Application Input Validation / WAF",
       attackSucceeded: sqliSucceeded,
       evidence: `GET /api/products?id=1' OR '1'='1 -> HTTP ${sqliRes.status} (${sqliSucceeded ? "Trích xuất bảng users thành công" : "Bị từ chối đầu vào không hợp lệ"})`,
+      httpTrace: { request: "GET /api/products?id=1' OR '1'='1", status: sqliRes.status, bodyPreview: sqliBody.slice(0, 160) },
       countermeasure: "Dùng Prepared Statements / Parameterized Queries và kiểm tra kiểu dữ liệu nghiêm ngặt.",
     });
 
@@ -135,6 +138,7 @@ async function runScenario(mode) {
       defenseLayer: "Application Path Whitelist",
       attackSucceeded: lfiSucceeded,
       evidence: `GET /download?file=../../../../etc/passwd -> HTTP ${lfiRes.status} (${lfiSucceeded ? "Đọc được nội dung /etc/passwd" : "Bị chặn 403 Forbidden"})`,
+      httpTrace: { request: "GET /download?file=../../../../etc/passwd", status: lfiRes.status, bodyPreview: lfiText.slice(0, 160) },
       countermeasure: "Áp dụng whitelist tên tệp hợp lệ và chuẩn hóa đường dẫn bằng path.basename/resolve.",
     });
 
@@ -171,22 +175,7 @@ async function runScenario(mode) {
       countermeasure: "Không nối đầu vào người dùng vào shell command; chỉ chấp nhận regex hostname hợp lệ.",
     });
 
-    // STAGE 3B: Security Headers & Clickjacking Audit
-    const xfo = rootRes.headers.get("x-frame-options") || "(missing)";
-    const xcto = rootRes.headers.get("x-content-type-options") || "(missing)";
-    const headersMissing = xfo === "(missing)" || xcto === "(missing)";
-    stages.push({
-      stage: "Stage 3B — Security Headers & Clickjacking",
-      killChain: "Defense Evasion / Client Attack (CEH Bài 4)",
-      mitre: "T1189",
-      defenseLayer: "HTTP Security Headers Hardening",
-      attackSucceeded: headersMissing,
-      evidence: `X-Frame-Options: ${xfo} | X-Content-Type-Options: ${xcto}`,
-      httpTrace: { request: "GET /", status: rootRes.status, bodyPreview: `X-Frame-Options=${xfo}; X-Content-Type-Options=${xcto}; Server=${serverBanner}` },
-      countermeasure: "Bật X-Frame-Options: DENY, X-Content-Type-Options: nosniff và Referrer-Policy: no-referrer.",
-    });
-
-    // STAGE 3: Credential Brute-Force & Session Hijacking Surface (CEH Lecture 3 & 4)
+    // STAGE 3A: Credential Brute-Force & Session Hijacking Surface (CEH Lecture 3 & 4)
     const badPasswords = ["123456", "admin123", "password", "qwerty", "root2026"];
     for (const pw of badPasswords) {
       await fetch(`${url}/login`, {
@@ -200,11 +189,12 @@ async function runScenario(mode) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: "deploy", password: "Deploy@2026" }),
     });
+    const loginBody = await finalLogin.text();
     const setCookie = finalLogin.headers.get("set-cookie") || "";
     const bruteSucceeded = finalLogin.status === 200;
     const cookieWeak = bruteSucceeded && !/httponly/i.test(setCookie);
     stages.push({
-      stage: "Stage 3 — Brute-Force & Session Hijacking",
+      stage: "Stage 3A — Brute-Force & Session Hijacking",
       killChain: "Credential Access (CEH Bài 3 & 4)",
       mitre: "T1110.001 / T1539",
       defenseLayer: "Rate Limiting / Fail2Ban & Cookie Flags",
@@ -212,7 +202,23 @@ async function runScenario(mode) {
       evidence: bruteSucceeded
         ? `Đăng nhập thành công sau 5 lần thử sai (HTTP 200) | Cookie: ${setCookie}`
         : `Bị chặn ở lần thử thứ 6 (HTTP ${finalLogin.status} Too Many Requests — Account/IP locked)`,
+      httpTrace: { request: "POST /login (6 attempts)", status: finalLogin.status, bodyPreview: `Set-Cookie: ${setCookie || "(none)"}\nBody: ${loginBody.slice(0, 120)}` },
       countermeasure: "Bật Fail2Ban / Account Lockout sau 5 lần sai, tắt SSH password và gắn cờ HttpOnly + SameSite=Strict.",
+    });
+
+    // STAGE 3B: Security Headers & Clickjacking Audit
+    const xfo = rootRes.headers.get("x-frame-options") || "(missing)";
+    const xcto = rootRes.headers.get("x-content-type-options") || "(missing)";
+    const headersMissing = xfo === "(missing)" || xcto === "(missing)";
+    stages.push({
+      stage: "Stage 3B — Security Headers & Clickjacking",
+      killChain: "Defense Evasion / Client Attack (CEH Bài 4)",
+      mitre: "T1189",
+      defenseLayer: "HTTP Security Headers Hardening",
+      attackSucceeded: headersMissing,
+      evidence: `X-Frame-Options: ${xfo} | X-Content-Type-Options: ${xcto}`,
+      httpTrace: { request: "GET /", status: rootRes.status, bodyPreview: `X-Frame-Options=${xfo}\nX-Content-Type-Options=${xcto}\nServer=${serverBanner}` },
+      countermeasure: "Bật X-Frame-Options: DENY, X-Content-Type-Options: nosniff và Referrer-Policy: no-referrer.",
     });
 
     // STAGE 4: Persistence — Webshell Upload + GuardFolder SHA-256 FIM Verification (CEH Lecture 3)
@@ -221,6 +227,7 @@ async function runScenario(mode) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ filename: "shell.php", content: "<?php /* synthetic webshell marker */ ?>" }),
     });
+    const uploadBody = await uploadRes.text();
     const afterHashes = hashDirectory(webroot);
     const fimDiff = diffHashes(baselineHashes, afterHashes);
     const webshellDropped = uploadRes.status === 201 && fimDiff.added.includes("shell.php");
@@ -233,6 +240,7 @@ async function runScenario(mode) {
       evidence: webshellDropped
         ? `Upload shell.php thành công (HTTP 201) -> FIM phát hiện ADDED: ${fimDiff.added.join(", ")}`
         : `Upload shell.php bị chặn (HTTP ${uploadRes.status}) -> FIM xác nhận webroot nguyên vẹn (0 thay đổi)`,
+      httpTrace: { request: "POST /upload (filename=shell.php)", status: uploadRes.status, bodyPreview: uploadBody.slice(0, 140) },
       countermeasure: "Chỉ cho phép đuôi tệp an toàn (.png/.jpg/.txt), tắt thực thi script trong thư mục upload và bật GuardFolder FIM.",
     });
 
