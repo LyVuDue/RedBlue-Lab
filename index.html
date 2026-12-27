@@ -46,12 +46,13 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>RedBlue-Lab — Thực nghiệm Red Team vs Blue Team (9 Giai đoạn)</h1>
+        <h1>RedBlue-Lab — Thực nghiệm Red Team vs Blue Team (11 Giai đoạn)</h1>
         <p>Mô phỏng chuỗi tấn công đa giai đoạn (Cyber Kill Chain · CEH) và đối chiếu phòng thủ nhiều lớp (Before vs After) trên loopback 127.0.0.1</p>
       </div>
       <div class="actions">
         <button class="primary" id="btn-run">Chạy mô phỏng Before &amp; After</button>
-        <a class="btn" id="btn-html" href="/api/export-html">Xuất báo cáo HTML</a>
+        <a class="btn" id="btn-html" href="/api/export-html">Xuất HTML</a>
+        <a class="btn" id="btn-nav" href="/api/export-navigator">MITRE Navigator (.json)</a>
         <button id="btn-json" disabled>Xuất JSON</button>
       </div>
     </header>
@@ -64,7 +65,7 @@
     </div>
 
     <div class="tabs">
-      <button class="tab active" data-pane="p-stages">1. So sánh Before vs After (9 giai đoạn)</button>
+      <button class="tab active" data-pane="p-stages">1. So sánh Before vs After (11 giai đoạn)</button>
       <button class="tab" data-pane="p-http">2. HTTP Packet Inspector</button>
       <button class="tab" data-pane="p-siem">3. Cảnh báo SIEM (SentinelLog)</button>
       <button class="tab" data-pane="p-logs">4. Raw Logs (Nginx + auth.log)</button>

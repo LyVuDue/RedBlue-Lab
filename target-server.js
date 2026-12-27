@@ -3,6 +3,9 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
+
+const SERVER_JWT_SECRET = "Hardened_DMZ_HS256_Key_2026";
 
 /**
  * Local loopback-only (127.0.0.1) DMZ Target Sandbox for Red Team / Blue Team experiments.
@@ -183,6 +186,67 @@ function createTargetServer({ mode = "vulnerable", webrootDir }) {
       }
       fs.writeFileSync(path.join(webrootDir, filename), content, "utf8");
       return send(201, JSON.stringify({ uploaded: filename }), "application/json");
+    }
+
+    // 8. Admin API protected by JWT (JWT alg:none privilege escalation surface)
+    if (req.method === "GET" && u.pathname === "/api/admin") {
+      const auth = String(req.headers.authorization || "");
+      const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+      const parts = token.split(".");
+      if (parts.length !== 3) return send(401, JSON.stringify({ error: "Missing JWT" }), "application/json");
+      const header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+      const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+
+      if (isHardened) {
+        if (header.alg !== "HS256" || !parts[2]) {
+          return send(401, JSON.stringify({ error: "Rejected insecure JWT algorithm (HS256 required)" }), "application/json");
+        }
+        const expectedSig = crypto.createHmac("sha256", SERVER_JWT_SECRET).update(`${parts[0]}.${parts[1]}`).digest("base64url");
+        const a = Buffer.from(parts[2]);
+        const b = Buffer.from(expectedSig);
+        if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+          return send(401, JSON.stringify({ error: "Invalid JWT signature" }), "application/json");
+        }
+      } else {
+        // Vulnerable: trusts alg === "none" without verifying signature
+        if (String(header.alg).toLowerCase() !== "none" && !parts[2]) {
+          return send(401, JSON.stringify({ error: "Unsigned token" }), "application/json");
+        }
+      }
+
+      if (payload.role !== "admin") return send(403, JSON.stringify({ error: "Admin role required" }), "application/json");
+      return send(200, JSON.stringify({ adminPanel: true, flag: "ADMIN_PRIVILEGE_ESCALATED", user: payload.user }), "application/json");
+    }
+
+    // 9. URL Preview endpoint (Cloud Metadata SSRF surface — 169.254.169.254)
+    if (req.method === "GET" && u.pathname === "/api/webhook-preview") {
+      const targetUrl = u.searchParams.get("url") || "";
+      let parsedUrl;
+      try { parsedUrl = new URL(targetUrl); }
+      catch { return send(400, JSON.stringify({ error: "Invalid URL" }), "application/json"); }
+
+      if (isHardened) {
+        const host = parsedUrl.hostname.toLowerCase();
+        const isPrivateOrMeta =
+          parsedUrl.protocol !== "https:" ||
+          host === "localhost" ||
+          host === "metadata.google.internal" ||
+          /^127\.|^10\.|^192\.168\.|^169\.254\.|^172\.(1[6-9]|2\d|3[01])\./.test(host);
+        if (isPrivateOrMeta) {
+          return send(403, JSON.stringify({ error: "SSRF Blocked: private/link-local metadata address denied" }), "application/json");
+        }
+        return send(200, JSON.stringify({ preview: "Safe HTTPS external preview" }), "application/json");
+      }
+
+      if (parsedUrl.hostname === "169.254.169.254") {
+        return send(200, JSON.stringify({
+          Code: "Success",
+          AccessKeyId: "ASIADEMOcloudMETA001",
+          SecretAccessKey: "DemoMetaSecretNotRealKey999",
+          Token: "IQoJb3JpZ2luX2VjECQaCXVzLWVhc3QtMSJHMEUC...",
+        }), "application/json");
+      }
+      return send(200, JSON.stringify({ preview: `Fetched ${parsedUrl.hostname}` }), "application/json");
     }
 
     return send(404, "Not Found");

@@ -4,7 +4,7 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
-const { runFullComparison, renderReportHtml } = require("./redblue-engine");
+const { runFullComparison, renderReportHtml, renderNavigatorLayer } = require("./redblue-engine");
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 4104);
@@ -46,6 +46,14 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && u.pathname === "/api/run") {
       lastComparison = await runFullComparison();
       return sendJson(res, 200, lastComparison);
+    }
+    if (req.method === "GET" && u.pathname === "/api/export-navigator") {
+      if (!lastComparison) lastComparison = await runFullComparison();
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="RedBlue-MITRE-Navigator.json"',
+      });
+      return res.end(JSON.stringify(renderNavigatorLayer(lastComparison), null, 2));
     }
     if (req.method === "GET" && u.pathname === "/api/export-html") {
       if (!lastComparison) lastComparison = await runFullComparison();
