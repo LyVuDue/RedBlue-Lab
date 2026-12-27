@@ -177,7 +177,14 @@
     }
 
     $("btn-run").onclick = runSim;
-    $("btn-copy-logs").onclick = () => navigator.clipboard.writeText(lastData?.before?.rawLogs || "");
+    $("btn-copy-logs").onclick = (e) => {
+      const btn = e.currentTarget;
+      navigator.clipboard.writeText(lastData?.before?.rawLogs || "").then(() => {
+        const old = btn.textContent;
+        btn.textContent = "Đã copy!";
+        setTimeout(() => { btn.textContent = old; }, 1200);
+      });
+    };
     $("btn-json").onclick = () => {
       if (!lastData) return;
       const url = URL.createObjectURL(new Blob([JSON.stringify(lastData, null, 2)], { type: "application/json" }));
