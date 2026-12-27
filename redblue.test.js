@@ -3,6 +3,27 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { runFullComparison, renderReportHtml } = require("./redblue-engine");
+const { server } = require("./server");
+
+test("HTTP server enforces security headers and blocks cross-origin POST", async () => {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const page = await fetch(base);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get("x-frame-options"), "DENY");
+    assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+
+    const crossPost = await fetch(`${base}/api/run`, {
+      method: "POST",
+      headers: { Origin: "https://evil.example" },
+    });
+    assert.equal(crossPost.status, 403);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
 
 test("vulnerable mode is exploited across all 7 checks and detected by SIEM + FIM; hardened mode blocks 100%", async () => {
   const comp = await runFullComparison();

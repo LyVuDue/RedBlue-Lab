@@ -82,6 +82,13 @@
     const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
     let lastData = null;
 
+    if (location.protocol === "file:") {
+      const warn = document.createElement("div");
+      warn.style.cssText = "background:#fef3c7;color:#92400e;border:1px solid #f59e0b;padding:10px 14px;border-radius:8px;margin-bottom:16px;font-size:13.5px";
+      warn.innerHTML = "<strong>Lưu ý:</strong> Bạn đang mở trực tiếp file HTML. Hãy nhấp đúp <code>Mo_RedBlueLab.cmd</code> (hoặc chạy <code>node server.js</code>) để bật máy chủ cục bộ rồi thao tác.";
+      document.querySelector(".wrap").prepend(warn);
+    }
+
     async function runSim() {
       $("btn-run").disabled = true;
       $("btn-run").textContent = "Đang chạy thực nghiệm...";
