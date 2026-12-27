@@ -70,8 +70,16 @@ function openBrowser(url) {
 }
 
 if (require.main === module) {
+  const url = `http://${HOST}:${PORT}`;
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      console.log(`RedBlue-Lab is already running at ${url}`);
+      if (process.argv.includes("--open")) openBrowser(url);
+      process.exit(0);
+    }
+    throw err;
+  });
   server.listen(PORT, HOST, () => {
-    const url = `http://${HOST}:${PORT}`;
     console.log(`RedBlue-Lab running at ${url}`);
     if (process.argv.includes("--open")) openBrowser(url);
   });
